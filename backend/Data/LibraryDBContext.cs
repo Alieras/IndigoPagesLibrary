@@ -16,6 +16,7 @@ public class LibraryDbContext : DbContext
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<Member> Members => Set<Member>();
     public DbSet<Book> Books => Set<Book>();
+    public DbSet<BookCopy> BookCopies => Set<BookCopy>();
     public DbSet<Author> Authors => Set<Author>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Publisher> Publishers => Set<Publisher>();
@@ -297,6 +298,64 @@ public class LibraryDbContext : DbContext
                 .HasColumnType("timestamp with time zone")
                 .IsRequired();
         });
+
+
+// BookCopy
+modelBuilder.Entity<BookCopy>(entity =>
+{
+    entity.ToTable("copies");
+
+    entity.HasKey(copy => copy.Id);
+
+    entity.Property(copy => copy.Id)
+        .HasColumnName("id");
+
+    entity.Property(copy => copy.BookId)
+        .HasColumnName("bookid")
+        .IsRequired();
+
+    entity.Property(copy => copy.AcquisitionDate)
+    .HasColumnName("acquisitiondate")
+    .HasColumnType("date")
+    .IsRequired();
+
+    entity.Property(copy => copy.Location)
+    .HasColumnName("location")
+    .HasMaxLength(150);
+
+    entity.Property(copy => copy.InventoryCode)
+        .HasColumnName("inventorycode")
+        .HasMaxLength(50)
+        .IsRequired();
+
+    entity.HasIndex(copy => copy.InventoryCode)
+        .IsUnique();
+
+    entity.Property(copy => copy.Location)
+        .HasColumnName("location")
+        .HasMaxLength(150)
+        .IsRequired();
+
+    entity.Property(copy => copy.Status)
+        .HasColumnName("status")
+        .HasMaxLength(30)
+        .IsRequired();
+
+    entity.Property(copy => copy.CreatedAt)
+        .HasColumnName("createdat")
+        .HasColumnType("timestamp with time zone")
+        .IsRequired();
+
+    entity.Property(copy => copy.UpdatedAt)
+        .HasColumnName("updatedat")
+        .HasColumnType("timestamp with time zone")
+        .IsRequired();
+
+    entity.HasOne<Book>()
+        .WithMany()
+        .HasForeignKey(copy => copy.BookId)
+        .OnDelete(DeleteBehavior.Restrict);
+});
 
         // Author
         modelBuilder.Entity<Author>(entity =>

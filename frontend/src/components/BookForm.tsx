@@ -6,7 +6,8 @@ import { getFormats, type Format } from "../services/formatService";
 
 import Toast from "./Toast";
 import { useEffect, useState } from "react";
-import type { ChangeEvent } from "react";
+import axios from "axios";
+import type { ChangeEvent, FormEvent } from "react";
 import type { BookFormData } from "../types/bookForm";
 import type { Category } from "../types/category";
 import { isValidIsbn } from "../utils/isbn";
@@ -39,6 +40,7 @@ function BookForm() {
   const [publishers, setPublishers] = useState<Publisher[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [formats, setFormats] = useState<Format[]>([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -258,9 +260,12 @@ function BookForm() {
     }
 
     // Category
-    // Categories
     if (formData.categoryIds.length === 0) {
       newErrors.categoryIds = "Selecciona al menos una categoría.";
+    }
+    // Format
+    if (!formData.format) {
+      newErrors.format = "Selecciona un formato.";
     }
 
     // Language
@@ -274,26 +279,79 @@ function BookForm() {
         "La descripción es obligatoria.";
     }
 
-    // Total copies
-    if (!formData.totalCopies) {
-      newErrors.totalCopies =
-        "La cantidad de copias es obligatoria.";
-    } else {
-      const totalCopies = Number(formData.totalCopies);
-
-      if (!Number.isInteger(totalCopies)) {
-        newErrors.totalCopies =
-          "La cantidad de copias debe ser un número entero.";
-      } else if (totalCopies < 1) {
-        newErrors.totalCopies =
-          "Debe existir al menos una copia.";
-      }
-    }
-
     setErrors(newErrors);
 
     return Object.keys(newErrors).length === 0;
   };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  event.preventDefault();
+
+  if (isSubmitting) return;
+
+  if (!validateForm()) {
+    return;
+  }
+
+  setIsSubmitting(true);
+
+  const bookData = {
+    isbn: formData.isbn.trim(),
+    title: formData.title.trim(),
+    description: formData.description.trim() || undefined,
+    pageCount: Number(formData.pageCount),
+    publicationYear: Number(formData.publicationYear),
+    language: formData.language.trim(),
+    publisherId: formData.publisher,
+    formatId: formData.format,
+    categoryIds: formData.categoryIds,
+    authorIds: [formData.author],
+  };
+
+  try {
+    await createBook(bookData);
+
+    setToast({
+      message: "Libro registrado correctamente.",
+      type: "success",
+    });
+
+    setTimeout(() => {
+      navigate("/catalogo");
+    }, 1200);
+  } catch (error) {
+    console.error("Error al registrar el libro:", error);
+
+    let message = "No se pudo registrar el libro. Inténtalo nuevamente.";
+
+    if (axios.isAxiosError(error)) {
+      if (!error.response) {
+        message = "No se pudo conectar con el servidor. Comprueba que la API esté funcionando.";
+      } else if (error.response.status === 409) {
+        message = "Ya existe un libro registrado con ese ISBN.";
+      } else if (error.response.status === 400) {
+        const data = error.response.data;
+
+        const validationMessages = data?.errors
+          ? Object.values(data.errors).flat()
+          : [];
+
+        message = validationMessages.length > 0
+          ? validationMessages.join(" ")
+          : data?.detail || "Los datos enviados no son válidos. Revisa el formulario.";
+      } else if (error.response.status >= 500) {
+        message = "Ocurrió un error interno del servidor. Inténtalo más tarde.";
+      }
+    }
+
+    setToast({
+      message,
+      type: "error",
+    });
+  } finally {
+    setIsSubmitting(false);
+  }
+};
 
   return (
   <>
@@ -320,37 +378,7 @@ function BookForm() {
         </div>
 
         <form
-          onSubmit={async (event) => {
-            event.preventDefault();
-
-            if (!validateForm()) {
-              return;
-            }
-
-            const bookData = {
-              isbn: formData.isbn.trim(),
-              title: formData.title.trim(),
-              description: formData.description.trim() || undefined,
-              pageCount: Number(formData.pageCount),
-              publicationYear: Number(formData.publicationYear),
-              language: formData.language.trim(),
-              publisherId: formData.publisher,
-              formatId: formData.format,
-              categoryIds: formData.categoryIds,
-              authorIds: [formData.author],
-            };
-
-            await createBook(bookData);
-
-            setToast({
-              message: "Libro registrado correctamente.",
-              type: "success",
-            });
-
-            setTimeout(() => {
-              navigate("/catalogo");
-            }, 1200);
-          }}
+          onSubmit={handleSubmit}
           className="mt-8 overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)]"
         >
 
@@ -919,10 +947,11 @@ function BookForm() {
 
             <button
               type="submit"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--color-primary)] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--color-primary-hover)]"
+              disabled={isSubmitting}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--color-primary)] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--color-primary-hover)] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Upload size={17} />
-              Guardar libro
+              {isSubmitting ? "Guardando..." : "Guardar libro"}
             </button>
 
           </div>
