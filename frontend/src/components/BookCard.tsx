@@ -75,8 +75,18 @@ function BookCard({ book }: BookCardProps) {
               {book.language}
             </span>
           </div>
-        </div>
 
+          <div className="mt-2 flex items-center justify-between">
+            <span className="text-xs text-[var(--color-text-muted)]">
+              Formato
+            </span>
+
+            <span className="text-xs font-medium text-[var(--color-text)]">
+              {book.formatName || "No especificado"}
+            </span>
+          </div>
+       </div>
+        
         {/* Detail action */}
         <div className="mt-4">
           <button
